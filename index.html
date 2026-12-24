@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ritual &amp; Error</title>
+<meta name="description" content="A village, a black stone and a secret rule. The stone is never wrong. They are.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ritual &amp; Error">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#14142b">
+<meta property="og:title" content="Ritual &amp; Error">
+<meta property="og:description" content="The stone is never wrong. They are.">
+<link rel="icon" href="pell.png">
+<link rel="apple-touch-icon" href="pell.png">
+<style>
+  * { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #14142b; color: #f6ecd2; font: 17px/1.4 -apple-system, "Segoe UI", sans-serif; overscroll-behavior: none; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+  .page { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 16px; background: #14142b; }
+  .page img { width: 120px; height: 120px; border-radius: 50%; border: 4px solid #e0a83e; animation: bob 1.6s ease-in-out infinite; }
+  h1 { font: bold 34px Georgia, serif; color: #ff9d2e; margin: 12px 0 2px; }
+  p { margin: 6px 0; max-width: 34em; }
+  #track { width: min(320px, 80vw); height: 14px; border: 2px solid #e0a83e; border-radius: 9px; overflow: hidden; margin: 14px 0 4px; }
+  #bar { width: 0; height: 100%; background: #ff9d2e; transition: width .3s; }
+  #start { display: none; margin: 14px 0 4px; padding: 12px 34px; font-family: inherit; font-size: 18px; font-weight: bold; color: #14142b; background: #ff9d2e; border: 0; border-radius: 10px; cursor: pointer; }
+  #notice { font-size: 14px; color: #b9b2c9; margin-top: 12px; }
+  @media (max-height: 420px) { .page img { width: 84px; height: 84px; } h1 { font-size: 28px; margin-top: 6px; } }
+  #turn { display: none; }
+  #turn img { animation: turn 2.4s ease-in-out infinite; }
+  @media (orientation: portrait) and (pointer: coarse) { #turn { display: flex; } }
+  @keyframes bob { 50% { transform: translateY(-8px) rotate(4deg); } }
+  @keyframes turn { 0%, 25% { transform: none; } 60%, 100% { transform: rotate(90deg); } }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="-1"></canvas>
+<div id="loading" class="page">
+  <img src="pell.png" alt="Supervisor Pell, an owl in a bowler hat">
+  <h1>Ritual &amp; Error</h1>
+  <p id="line">Waking the owl...</p>
+  <div id="track"><div id="bar"></div></div>
+  <button id="start">Open the door</button>
+  <p id="notice"><b>A note from the Bureau:</b> this game is designed for PC and mobile apps. This web version may have unintended bugs that won't be in the full release. If something breaks, blame the geese.</p>
+</div>
+<div id="turn" class="page">
+  <img src="pell.png" alt="">
+  <h1>Sideways, please</h1>
+  <p>Turn your phone on its side. The village is wider than it is tall.</p>
+  <p>Nothing happening? Switch off the rotation lock.</p>
+</div>
+<script>
+  // An iPad says it is a Mac, but no Mac has a touch screen
+  var pad = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+  var phone = pad || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+  var line = document.getElementById("line"), bar = document.getElementById("bar");
+  var lines = ["Waking the owl...", "Polishing the stone...", "Counting the geese...", "Recounting the geese...", "Misplacing the rule...", "Hiding the conga line..."];
+  var said = 0, talk = setInterval(function () { line.textContent = lines[++said % lines.length]; }, 2500);
+  function fail(why) {
+    clearInterval(talk);
+    line.textContent = "Something has gone wrong, and for once it was not the villagers. Close this page and open it again. (" + why + ")";
+  }
+  ["gesturestart", "contextmenu", "dblclick"].forEach(function (name) { document.addEventListener(name, function (e) { e.preventDefault(); }, { passive: false }); });
+
+  var config = {
+    arguments: phone ? ["-phone"] : [],
+    dataUrl: "Build/Web.data.unityweb",
+    frameworkUrl: "Build/Web.framework.js.unityweb",
+    codeUrl: "Build/Web.wasm.unityweb",
+    streamingAssetsUrl: "StreamingAssets",
+    companyName: "Bureau of Minor Miracles",
+    productName: "Ritual _ Error",
+    productVersion: "0.2.0",
+    showBanner: function (message, type) { if (type === "error") fail(message); }
+  };
+  // Three pixels for every point is more than a phone can draw smoothly
+  if (phone) config.devicePixelRatio = Math.min(2, window.devicePixelRatio || 1);
+  var script = document.createElement("script");
+  script.src = "Build/Web.loader.js";
+  script.onerror = function () { fail("the game did not download"); };
+  script.onload = function () {
+    createUnityInstance(document.getElementById("game"), config, function (done) { bar.style.width = 100 * done + "%"; })
+      .then(function () {
+        clearInterval(talk);
+        line.textContent = "The owl is awake.";
+        document.getElementById("track").style.display = "none";
+        var start = document.getElementById("start");
+        start.style.display = "block";
+        start.onclick = function () { document.getElementById("loading").remove(); document.getElementById("game").focus(); };
+      })
+      .catch(fail);
+  };
+  document.body.appendChild(script);
+</script>
+</body>
+</html>
