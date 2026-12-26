@@ -27,6 +27,16 @@
   #start { display: none; margin: 14px 0 4px; padding: 12px 34px; font-family: inherit; font-size: 18px; font-weight: bold; color: #14142b; background: #ff9d2e; border: 0; border-radius: 10px; cursor: pointer; }
   #notice { font-size: 14px; color: #b9b2c9; margin-top: 12px; }
   @media (max-height: 420px) { .page img { width: 84px; height: 84px; } h1 { font-size: 28px; margin-top: 6px; } }
+  #start:disabled { opacity: .5; }
+  #notes { display: none; z-index: 5; overflow-y: auto; justify-content: flex-start; }
+  .writing #notes { display: flex; }
+  .writing #turn { display: none !important; }
+  #notes h2 { font: bold 24px Georgia, serif; color: #ff9d2e; margin: 4px 0; }
+  #notes .ask { margin: 8px 0 4px; }
+  #notes button { font: inherit; font-weight: bold; color: #f6ecd2; background: #35305c; border: 2px solid #6a629c; border-radius: 9px; padding: 9px 18px; margin: 3px; cursor: pointer; }
+  #notes button.on { color: #14142b; background: #ff9d2e; border-color: #ff9d2e; }
+  #notes textarea { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; width: min(560px, 92vw); min-height: 84px; font: inherit; padding: 10px; border-radius: 9px; border: 2px solid #e0a83e; background: #f6ecd2; color: #14142b; }
+  #notes small { color: #b9b2c9; max-width: 40em; }
   #turn { display: none; }
   #turn img { animation: turn 2.4s ease-in-out infinite; }
   @media (orientation: portrait) and (pointer: coarse) { #turn { display: flex; } }
@@ -50,10 +60,25 @@
   <p>Turn your phone on its side. The village is wider than it is tall.</p>
   <p>Nothing happening? Switch off the rotation lock.</p>
 </div>
+<div id="notes" class="page">
+  <h2>Tell us everything</h2>
+  <p class="ask">Did you know what to do?</p>
+  <div data-ask="Knew what to do"><button>Yes</button><button>Sort of</button><button>No</button></div>
+  <p class="ask">Was it fun?</p>
+  <div data-ask="Fun"><button>Yes</button><button>Sort of</button><button>No</button></div>
+  <p class="ask">What confused you, bored you or made you laugh?</p>
+  <textarea id="words" maxlength="2000" placeholder="Be rude. The owl can take it."></textarea>
+  <div><button id="send" class="on">Send</button><button id="never">Never mind</button></div>
+  <p id="sent"></p>
+  <small id="facts"></small>
+</div>
 <script>
   // An iPad says it is a Mac, but no Mac has a touch screen
   var pad = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
   var phone = pad || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+  // Android tablets, and phones set to "Desktop site", say they are a Linux computer
+  if (!phone && /Linux|X11/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 && matchMedia("(pointer: coarse)").matches) phone = true;
+  var android = phone && !pad && !/iPhone|iPad|iPod/i.test(navigator.userAgent);
   var line = document.getElementById("line"), bar = document.getElementById("bar");
   var lines = ["Waking the owl...", "Polishing the stone...", "Counting the geese...", "Recounting the geese...", "Misplacing the rule...", "Hiding the conga line..."];
   var said = 0, talk = setInterval(function () { line.textContent = lines[++said % lines.length]; }, 2500);
@@ -61,7 +86,60 @@
     clearInterval(talk);
     line.textContent = "Something has gone wrong, and for once it was not the villagers. Close this page and open it again. (" + why + ")";
   }
-  ["gesturestart", "contextmenu", "dblclick"].forEach(function (name) { document.addEventListener(name, function (e) { e.preventDefault(); }, { passive: false }); });
+  ["gesturestart", "contextmenu", "dblclick"].forEach(function (name) { document.addEventListener(name, function (e) { if (e.target.id !== "words") e.preventDefault(); }, { passive: false }); });
+
+  // Android lets a page fill the screen and turn itself sideways, but only straight after a tap
+  function sideways() {
+    if (!android) return;
+    var page = document.documentElement, ask = page.requestFullscreen || page.webkitRequestFullscreen;
+    if (!ask) return;
+    Promise.resolve(ask.call(page, { navigationUI: "hide" })).then(function () { return screen.orientation.lock("landscape"); }).catch(function () {});
+  }
+  if (android) document.getElementById("turn").addEventListener("click", sideways);
+
+  // The feedback form. Nothing is sent from here: the tester picks who gets it
+  var facts = "", onPhone = phone, words = document.getElementById("words"), sent = document.getElementById("sent");
+  var asks = [].slice.call(document.querySelectorAll("[data-ask]"));
+  window.openFeedback = function (context, isPhone) {
+    onPhone = isPhone;
+    facts = context + " " + navigator.userAgent;
+    document.getElementById("facts").textContent = "This goes with it: " + facts;
+    document.getElementById("send").textContent = onPhone && navigator.share ? "Send it to whoever sent you this" : "Copy it";
+    sent.textContent = "";
+    document.body.classList.add("writing");
+    document.getElementById("notes").scrollTop = 0;
+  };
+  function closeFeedback() { words.blur(); document.body.classList.remove("writing"); document.getElementById("game").focus(); }
+  document.getElementById("never").onclick = closeFeedback;
+  asks.forEach(function (row) {
+    row.addEventListener("click", function (e) {
+      if (e.target.tagName !== "BUTTON") return;
+      [].forEach.call(row.children, function (b) { b.classList.toggle("on", b === e.target); });
+    });
+  });
+  document.getElementById("send").onclick = function () {
+    var text = "Ritual & Error feedback\n" + asks.map(function (row) {
+      var on = row.querySelector(".on");
+      return row.getAttribute("data-ask") + ": " + (on ? on.textContent : "-");
+    }).join("\n") + "\n\n" + (words.value.trim() || "(no comment)") + "\n\n" + facts;
+    var done = function (how) { sent.textContent = how; document.getElementById("never").textContent = "Back to the village"; };
+    var byHand = function () { window.prompt("Copy this and send it on:", text.replace(/\n/g, "  ")); };
+    var copy = function () {
+      if (!navigator.clipboard) return byHand();
+      navigator.clipboard.writeText(text).then(function () { done("Copied. Now paste it to whoever sent you this."); }, byHand);
+    };
+    if (onPhone && navigator.share) {
+      navigator.share({ text: text }).then(function () { done("Thank you. The owl is pretending not to care."); }, function (e) { if (e.name !== "AbortError") copy(); });
+    } else copy();
+  };
+
+  // A phone short of memory can take the picture away, which leaves a black screen
+  document.getElementById("game").addEventListener("webglcontextlost", function () {
+    var old = document.getElementById("lost") || document.body.appendChild(document.createElement("div"));
+    old.id = "lost";
+    old.className = "page";
+    old.innerHTML = '<img src="pell.png" alt=""><h1>The lights went out</h1><p>Your phone ran short of memory. Your case was saved at the start of the day.</p><button style="font:inherit;font-weight:bold;padding:12px 30px;border:0;border-radius:10px;background:#ff9d2e" onclick="location.reload()">Light them again</button>';
+  });
 
   var config = {
     arguments: phone ? ["-phone"] : [],
@@ -87,11 +165,20 @@
         document.getElementById("track").style.display = "none";
         var start = document.getElementById("start");
         start.style.display = "block";
-        start.onclick = function () { document.getElementById("loading").remove(); document.getElementById("game").focus(); };
+        start.onclick = function () { sideways(); document.getElementById("loading").remove(); document.getElementById("game").focus(); };
       })
       .catch(fail);
   };
-  document.body.appendChild(script);
+  var probe = document.createElement("canvas").getContext("webgl2");
+  if (probe) {
+    var spare = probe.getExtension("WEBGL_lose_context");
+    if (spare) spare.loseContext();
+    document.body.appendChild(script);
+  } else {
+    // Browsers inside other apps, and very old ones, cannot draw it
+    clearInterval(talk);
+    line.textContent = "This browser cannot draw the village. Copy the link and open it in Chrome" + (android ? "" : " or Safari") + " instead.";
+  }
 </script>
 </body>
 </html>
