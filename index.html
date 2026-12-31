@@ -73,6 +73,8 @@
   <small id="facts"></small>
 </div>
 <script>
+    // A new address for every build, so a browser never mixes files from two versions
+    const version = "?v=093cfe8ef0";
   // An iPad says it is a Mac, but no Mac has a touch screen
   var pad = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
   var phone = pad || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
@@ -143,9 +145,9 @@
 
   var config = {
     arguments: phone ? ["-phone"] : [],
-    dataUrl: "Build/Web.data.unityweb",
-    frameworkUrl: "Build/Web.framework.js.unityweb",
-    codeUrl: "Build/Web.wasm.unityweb",
+    dataUrl: "Build/Web.data.unityweb" + version,
+    frameworkUrl: "Build/Web.framework.js.unityweb" + version,
+    codeUrl: "Build/Web.wasm.unityweb" + version,
     streamingAssetsUrl: "StreamingAssets",
     companyName: "Bureau of Minor Miracles",
     productName: "Ritual _ Error",
@@ -155,7 +157,7 @@
   // Three pixels for every point is more than a phone can draw smoothly
   if (phone) config.devicePixelRatio = Math.min(2, window.devicePixelRatio || 1);
   var script = document.createElement("script");
-  script.src = "Build/Web.loader.js";
+  script.src = "Build/Web.loader.js" + version;
   script.onerror = function () { fail("the game did not download"); };
   script.onload = function () {
     createUnityInstance(document.getElementById("game"), config, function (done) { bar.style.width = 100 * done + "%"; })
