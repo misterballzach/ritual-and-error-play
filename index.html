@@ -145,9 +145,9 @@
 
   var config = {
     arguments: phone ? ["-phone"] : [],
-    dataUrl: "Build/Web.data.unityweb" + version,
-    frameworkUrl: "Build/Web.framework.js.unityweb" + version,
-    codeUrl: "Build/Web.wasm.unityweb" + version,
+    dataUrl: "v-0c500b42fd/Web.data.unityweb" + version,
+    frameworkUrl: "v-0c500b42fd/Web.framework.js.unityweb" + version,
+    codeUrl: "v-0c500b42fd/Web.wasm.unityweb" + version,
     streamingAssetsUrl: "StreamingAssets",
     companyName: "Bureau of Minor Miracles",
     productName: "Ritual _ Error",
@@ -157,7 +157,7 @@
   // Three pixels for every point is more than a phone can draw smoothly
   if (phone) config.devicePixelRatio = Math.min(2, window.devicePixelRatio || 1);
   var script = document.createElement("script");
-  script.src = "Build/Web.loader.js" + version;
+  script.src = "v-0c500b42fd/Web.loader.js" + version;
   script.onerror = function () { fail("the game did not download"); };
   script.onload = function () {
     createUnityInstance(document.getElementById("game"), config, function (done) { bar.style.width = 100 * done + "%"; })
